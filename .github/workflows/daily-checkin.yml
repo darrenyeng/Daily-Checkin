@@ -1,0 +1,45 @@
+name: Daily Check-in
+run-name: ${{ inputs.source == 'cron' && 'Daily Check-in (Auto)' || 'Daily Check-in (Manual)' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: 'Trigger source'
+        default: 'manual'
+        required: false
+
+jobs:
+  checkin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Run daily check-in
+        env:
+          CHECKIN_BASE_URL: ${{ secrets.CHECKIN_BASE_URL }}
+          CHECKIN_LOGIN_TYPE: ${{ secrets.CHECKIN_LOGIN_TYPE }}
+          CHECKIN_IDENTIFIER: ${{ secrets.CHECKIN_IDENTIFIER }}
+          CHECKIN_PASSWORD: ${{ secrets.CHECKIN_PASSWORD }}
+          CHECKIN_COUNTRY_CODE: ${{ secrets.CHECKIN_COUNTRY_CODE }}
+        run: node checkin.mjs
+
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failure-screenshot
+          path: failure.png
+          if-no-files-found: ignore
